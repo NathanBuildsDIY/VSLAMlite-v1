@@ -1,0 +1,53 @@
+import Part
+import math
+from FreeCAD import Base
+import freecad.gears.commands
+
+#v3p1 - rounded wheels and direct drive from 10rpm motor
+#VALUES#
+
+#Create new document
+App.newDocument("wheel")
+App.setActiveDocument("wheel")
+App.ActiveDocument=App.getDocument("wheel")
+Gui.ActiveDocument=Gui.getDocument("wheel")
+
+wheelDiam = 180
+wheelThickness = 15
+torusThickness = 10
+wheel = Part.makeTorus(wheelDiam-torusThickness,torusThickness)
+wheelCut = Part.makeBox(1000,1000,1000)
+wheelCut.Placement = App.Placement(App.Vector(-500,-500,wheelThickness/2), App.Rotation(0,0,0))
+wheel = wheel.cut(wheelCut)
+wheelCut.Placement = App.Placement(App.Vector(0,0,0), App.Rotation(0,0,0))
+wheelCut.Placement = App.Placement(App.Vector(-500,-500,-wheelCut.BoundBox.ZMax-wheelThickness/2), App.Rotation(0,0,0))
+wheel = wheel.cut(wheelCut)
+wheelCut = Part.makeTorus(wheelDiam-torusThickness-2.5,torusThickness)
+wheel = wheel.cut(wheelCut)
+wheel.Placement = App.Placement(App.Vector(0,0,wheelThickness/2), App.Rotation(0,0,0))
+
+spoke = Part.makeBox(wheelDiam,2,wheelThickness)
+angle = 0
+while angle < 360:
+  spoke.Placement = App.Placement(App.Vector(0,0,0), App.Rotation(angle,0,0))
+  wheel = wheel.fuse(spoke)
+  angle = angle + 15
+wheelCenter = Part.makeCylinder(10,wheelThickness+1)
+wheel = wheel.fuse(wheelCenter)
+wheelTopCut = Part.makeCylinder(400,100)
+wheelTopCut.Placement = App.Placement(App.Vector(0,0,wheelCenter.BoundBox.ZMax), App.Rotation(0,0,0))
+wheel = wheel.cut(wheelTopCut)
+
+#now add D axle cut
+axleCut = Part.makeCylinder(3.05,100)
+axleCutCut = Part.makeBox(6,6,100)
+axleCutCut.Placement = App.Placement(App.Vector(2.6,-2.6,0), App.Rotation(0,0,0))
+axleCut = axleCut.cut(axleCutCut)
+wheel = wheel.cut(axleCut)
+
+Part.show(wheel)
+
+#Make it pretty#
+App.activeDocument().recompute()
+Gui.activeDocument().activeView().viewAxometric()
+Gui.SendMsgToActiveView("ViewFit")

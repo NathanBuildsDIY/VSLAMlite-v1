@@ -1,0 +1,81 @@
+import Part
+import math
+from FreeCAD import Base
+import freecad.gears.commands
+import Mesh
+
+#v3p1-assume 10rpm in wheel motors and 2 front tower motors
+
+#Create new document
+App.newDocument("body")
+App.setActiveDocument("body")
+App.ActiveDocument=App.getDocument("body")
+Gui.ActiveDocument=Gui.getDocument("body")
+
+######  Wheel #######
+wheelHeight = 143 #225 was old height. I want 165, so 200 becomes 143
+wheelDiam = wheelHeight/2
+wheelThickness = 20
+wheel = Part.makeTorus(wheelDiam-20,20)
+#wheelCut = Part.makeCylinder(wheel.BoundBox.XMax-2,wheel.BoundBox.ZMax)
+wheelCut = Part.makeBox(1000,1000,1000)
+wheelCut.Placement = App.Placement(App.Vector(-500,-500,wheelThickness/2), App.Rotation(0,0,0))
+wheel = wheel.cut(wheelCut)
+wheelCut.Placement = App.Placement(App.Vector(0,0,0), App.Rotation(0,0,0))
+wheelCut.Placement = App.Placement(App.Vector(-500,-500,-wheelCut.BoundBox.ZMax-wheelThickness/2), App.Rotation(0,0,0))
+wheel = wheel.cut(wheelCut)
+wheelCut = Part.makeTorus(wheelDiam-20-2.5,20)
+wheel = wheel.cut(wheelCut)
+wheel.Placement = App.Placement(App.Vector(0,0,wheelThickness/2), App.Rotation(0,0,0))
+spoke = Part.makeBox(wheelDiam,2,wheelThickness)
+angle = 0
+while angle < 360:
+  spoke.Placement = App.Placement(App.Vector(0,0,0), App.Rotation(angle,0,0))
+  wheel = wheel.fuse(spoke)
+  angle = angle + 30
+wheelCenter = Part.makeCylinder(15,wheelThickness)
+wheel = wheel.fuse(wheelCenter)
+#now add axle cut
+cutAxle = Part.makeCylinder(10.5,100) 
+wheel = wheel.cut(cutAxle)
+axleHolderBearingCut=Part.makeCylinder(11.2,8) #little wiggle room to press in bearing
+wheel = wheel.cut(axleHolderBearingCut)
+axleHolderBearingCut.Placement = App.Placement(App.Vector(0,0,wheelThickness-axleHolderBearingCut.BoundBox.ZMax), App.Rotation(0,0,0))
+wheel = wheel.cut(axleHolderBearingCut)
+wheel.Placement = App.Placement(App.Vector(110,60,0), App.Rotation(0,0,0))
+#Part.show(wheel)
+
+############################  Wheel Bracket ############################
+armThickness = 4
+wheelBracket = Part.makeCylinder(8,4) #metal axle receptacle
+wheelBracketExtra = Part.makeBox(wheelThickness+2*armThickness+2,wheelThickness,wheelDiam+20) #extra support on cylinder
+wheelBracket.Placement = App.Placement(App.Vector(wheelBracketExtra.BoundBox.XMax/2,wheelBracketExtra.BoundBox.YMax/2,wheelBracketExtra.BoundBox.ZMax),App.Rotation(0,0,0))
+wheelBracket = wheelBracket.fuse(wheelBracketExtra)
+axleCut = Part.makeCylinder(4.2,100) #tighter fit for axle
+axleCut.Placement = App.Placement(App.Vector(wheelBracketExtra.BoundBox.XMax/2,wheelBracketExtra.BoundBox.YMax/2,0),App.Rotation(0,0,0))
+wheelBracket = wheelBracket.cut(axleCut)
+wheelBracket2 = Part.makeBox(4,wheelDiam+20,20) #horiz piece
+wheelBracket3 = wheelBracket2.copy()
+wheelBracket4 = Part.makeBox(10,wheelBracket2.BoundBox.ZMax,wheelBracket2.BoundBox.ZMax) #axle extra stabilization
+wheelBracket5 = wheelBracket4.copy()
+wheelBracket2.Placement = App.Placement(App.Vector(wheelBracket.BoundBox.XMin,wheelBracket.BoundBox.YMax,0),App.Rotation(0,0,0))
+wheelBracket3.Placement = App.Placement(App.Vector(wheelBracket.BoundBox.XMax-armThickness,wheelBracket.BoundBox.YMax,0),App.Rotation(0,0,0))
+wheelBracket4.Placement = App.Placement(App.Vector(wheelBracket.BoundBox.XMin-wheelBracket4.BoundBox.XMax,wheelBracket2.BoundBox.YMax-wheelBracket4.BoundBox.YMax,0),App.Rotation(0,0,0))
+wheelBracket5.Placement = App.Placement(App.Vector(wheelBracket.BoundBox.XMax,wheelBracket2.BoundBox.YMax-wheelBracket5.BoundBox.YMax,0),App.Rotation(0,0,0))
+wheelBracket6 = wheelBracket2.copy() #diagonal
+wheelBracket7 = wheelBracket3.copy()
+wheelBracket6.Placement = App.Placement(App.Vector(wheelBracket6.BoundBox.XMin,wheelBracket2.BoundBox.YMax-25,20),App.Rotation(0,0,45+90))
+wheelBracket7.Placement = App.Placement(App.Vector(wheelBracket7.BoundBox.XMin,wheelBracket2.BoundBox.YMax-25,20),App.Rotation(0,0,45+90))
+
+wheelBracket = wheelBracket.fuse(wheelBracket2).fuse(wheelBracket3).fuse(wheelBracket4).fuse(wheelBracket5).fuse(wheelBracket6).fuse(wheelBracket7)
+
+axleCut.Placement = App.Placement(App.Vector(-18,wheelBracket.BoundBox.YMax-10,wheelBracket2.BoundBox.ZMax/2),App.Rotation(0,90,0))
+wheelBracket = wheelBracket.cut(axleCut)
+
+body = wheel.fuse(wheelBracket)
+Part.show(body)
+
+#Make it pretty#
+App.activeDocument().recompute()
+Gui.activeDocument().activeView().viewAxometric()
+Gui.SendMsgToActiveView("ViewFit")

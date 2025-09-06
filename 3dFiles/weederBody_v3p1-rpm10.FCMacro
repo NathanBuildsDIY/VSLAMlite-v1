@@ -1,0 +1,135 @@
+import Part
+import math
+from FreeCAD import Base
+import freecad.gears.commands
+import Mesh
+
+#v2 was too heavy. Make a 1 piece 3d print as small as posisble using exising wheels. 
+#start wtih just points at corners (to cover sun and house motors).  
+#Ridges for now on spans (2 per). 
+#On front - front wheels swivel wheels - extra tall 4 support, no twist
+#To start - just a bar for 12V, 3 outlet, pi, pi camera
+#Later weeder housing and weeder worm gears etc.
+#3p1 - tall front wheel towers for minimal twist on wheels.  Assume single wheel drive direct from rpm10 motor on back.
+#  Cover motors for stability/no bending
+
+#Create new document
+App.newDocument("body")
+App.setActiveDocument("body")
+App.ActiveDocument=App.getDocument("body")
+Gui.ActiveDocument=Gui.getDocument("body")
+
+############################ body ############################
+sideLength = 415
+sideSpan = 20
+body = Part.makeBox(sideLength,sideLength,2)
+bodyCut = Part.makeBox(body.BoundBox.XMax-sideSpan*2,body.BoundBox.YMax-sideSpan*2,body.BoundBox.ZMax)
+bodyCut.Placement = App.Placement(App.Vector(sideSpan,sideSpan,0), App.Rotation(0,0,0))
+body = body.cut(bodyCut)
+
+##################Motor Stuff########################
+motorHousing = Part.makeBox(41,60,46)
+motorHousingCut = Part.makeBox(motorHousing.BoundBox.XMax-4,motorHousing.BoundBox.YMax,motorHousing.BoundBox.ZMax-4)
+motorHousingCut.Placement =  App.Placement(App.Vector(2,2,2), App.Rotation(0,0,0))
+motorHousing =motorHousing.cut(motorHousingCut)
+#big cutout for motor axle
+motorAxleCut = Part.makeCylinder(6.5,10)
+motorAxleCut.Placement = App.Placement(App.Vector(motorHousing.BoundBox.XMax/2,2,motorHousing.BoundBox.ZMax/2-0.5),App.Rotation(0,0,90)) #41 calculated above, it's the center radius->center radius of wheel gear + motor gear
+motorHousing = motorHousing.cut(motorAxleCut)
+#motor screws, 31mm diam. 2.5mm diam screw
+motorScrewCut = Part.makeCylinder(3/2,100)
+motorScrewCut.Placement = App.Placement(App.Vector(motorHousing.BoundBox.XMax/2-31/2,2,motorHousing.BoundBox.ZMax/2-0.5),App.Rotation(0,0,90)) #41 calculated above, it's the center radius->center radius of wheel gear + motor gear
+motorHousing = motorHousing.cut(motorScrewCut)
+motorScrewCut.Placement = App.Placement(App.Vector(motorHousing.BoundBox.XMax/2+31/2,2,motorHousing.BoundBox.ZMax/2-0.5),App.Rotation(0,0,90)) #41 calculated above, it's the center radius->center radius of wheel gear + motor gear
+motorHousing = motorHousing.cut(motorScrewCut)
+motorHousing2 = motorHousing.copy()
+motorHousing.Placement = App.Placement(App.Vector(0,motorHousing.BoundBox.XMax,0), App.Rotation(270,0,0))
+motorHousing2.Placement = App.Placement(App.Vector(body.BoundBox.XMax,0,0), App.Rotation(90,0,0))
+body = body.fuse(motorHousing).fuse(motorHousing2)
+
+#### Front wheel vertical supports
+axleHolderDimensions = 27
+axleHolder = Part.makeBox(axleHolderDimensions,axleHolderDimensions,70)
+axleHolderBearingCut=Part.makeCylinder(11.2,8) #little wiggle room to press in bearing
+axleHolderBearingCut.Placement = App.Placement(App.Vector(axleHolder.BoundBox.XMax/2,axleHolder.BoundBox.YMax/2,0), App.Rotation(0,0,0))
+axleHolder = axleHolder.cut(axleHolderBearingCut)
+axleHolderBearingCut.Placement = App.Placement(App.Vector(axleHolder.BoundBox.XMax/2,axleHolder.BoundBox.YMax/2,axleHolder.BoundBox.ZMax-axleHolderBearingCut.BoundBox.ZMax), App.Rotation(0,0,0))
+axleHolder = axleHolder.cut(axleHolderBearingCut)
+axleHolderBearingCut2 = Part.makeCylinder(10.5,100)
+axleHolderBearingCut2.Placement = App.Placement(App.Vector(axleHolder.BoundBox.XMax/2,axleHolder.BoundBox.YMax/2,0), App.Rotation(0,0,0))
+axleHolder = axleHolder.cut(axleHolderBearingCut2)
+axleHolder2 = axleHolder.copy()
+axleHolder.Placement = App.Placement(App.Vector(0,body.BoundBox.YMax-axleHolder.BoundBox.YMax,0), App.Rotation(0,0,0))
+axleHolder2.Placement = App.Placement(App.Vector(body.BoundBox.XMax-axleHolder2.BoundBox.XMax,body.BoundBox.YMax-axleHolder2.BoundBox.YMax,0), App.Rotation(0,0,0))
+axleHolderBearingCut3 = Part.makeCylinder(11.4,10) #little bigger since it squashes lowest layer
+axleHolderBearingCut3.Placement = App.Placement(App.Vector((axleHolder.BoundBox.XMax-axleHolder.BoundBox.XMin)/2+axleHolder.BoundBox.XMin,(axleHolder.BoundBox.YMax-axleHolder.BoundBox.YMin)/2+axleHolder.BoundBox.YMin,0), App.Rotation(0,0,0))
+body = body.cut(axleHolderBearingCut3)
+axleHolderBearingCut3.Placement = App.Placement(App.Vector((axleHolder2.BoundBox.XMax-axleHolder2.BoundBox.XMin)/2+axleHolder2.BoundBox.XMin,(axleHolder2.BoundBox.YMax-axleHolder2.BoundBox.YMin)/2+axleHolder2.BoundBox.YMin,0), App.Rotation(0,0,0))
+body = body.cut(axleHolderBearingCut3)
+body = body.fuse(axleHolder).fuse(axleHolder2)
+
+#add ridge supports
+ridge1 = Part.makeBox(body.BoundBox.XMax,2,sideSpan) #bottom lip
+ridge2 = Part.makeBox(body.BoundBox.XMax,30,3) #support for electronics
+ridge2.Placement = App.Placement(App.Vector(0,70,0), App.Rotation(0,0,0))
+ridge3 = Part.makeBox(body.BoundBox.XMax-2*sideSpan,2,sideSpan) #ridge to keep electronics in
+ridge3.Placement = App.Placement(App.Vector(sideSpan,ridge2.BoundBox.YMax-2,0), App.Rotation(0,0,0))
+ridge4 = Part.makeBox(2,body.BoundBox.YMax-axleHolderDimensions-motorHousing.BoundBox.YMax,sideSpan) #vertical ridge
+ridge5 = ridge4.copy()
+ridge6 = ridge5.copy()
+ridge7 = ridge6.copy()
+ridge4.Placement = App.Placement(App.Vector(0,motorHousing.BoundBox.YMax,0), App.Rotation(0,0,0))
+ridge5.Placement = App.Placement(App.Vector(sideSpan-2,motorHousing.BoundBox.YMax,0), App.Rotation(0,0,0))
+ridge6.Placement = App.Placement(App.Vector(body.BoundBox.XMax-sideSpan-2,motorHousing.BoundBox.YMax,0), App.Rotation(0,0,0))
+ridge7.Placement = App.Placement(App.Vector(body.BoundBox.XMax-2,motorHousing.BoundBox.YMax,0), App.Rotation(0,0,0))
+ridge8 = ridge1.copy() #top lip
+ridge8.Placement = App.Placement(App.Vector(0,body.BoundBox.YMax-2,0), App.Rotation(0,0,0))
+body = body.fuse(ridge1).fuse(ridge2).fuse(ridge3).fuse(ridge4).fuse(ridge5).fuse(ridge6).fuse(ridge7).fuse(ridge8)
+
+#add the corner posts with supports - for ceiling and for motor mount
+cornerHeight = 100
+corner = Part.makeBox(sideSpan,2,cornerHeight)
+cornerShadow = Part.makeBox(corner.BoundBox.XMax+.4,corner.BoundBox.YMax+.4,100)
+corner2 = Part.makeBox(2,sideSpan,cornerHeight)
+cornerShadow2 = Part.makeBox(corner2.BoundBox.XMax+.4,corner2.BoundBox.YMax+.4,100)
+cornerShadow = cornerShadow.fuse(cornerShadow2)
+cornerSupport1 = Part.makeBox(sideSpan,2,cornerHeight*.8)
+cornerSupport1.Placement = App.Placement(App.Vector(cornerHeight*.6,0,-sideSpan/1.4-10),App.Rotation(0,-45,0))
+cornerSupport2 = Part.makeBox(2,sideSpan,cornerHeight*.8)
+cornerSupport2.Placement = App.Placement(App.Vector(0,cornerHeight*.6,-sideSpan/1.4-10),App.Rotation(0,0,45))
+corner = corner.fuse(corner2).fuse(cornerSupport1).fuse(cornerSupport2)
+corner2 = corner.copy()
+corner3 = corner.copy()
+corner4 = corner.copy()
+corner.Placement = App.Placement(App.Vector(0,0,30),App.Rotation(0,0,0))
+corner2.Placement = App.Placement(App.Vector(body.BoundBox.XMax,0,30),App.Rotation(90,0,0))
+corner3.Placement = App.Placement(App.Vector(0,body.BoundBox.YMax,30),App.Rotation(270,0,0))
+corner4.Placement = App.Placement(App.Vector(body.BoundBox.XMax,body.BoundBox.YMax,30),App.Rotation(180,0,0))
+body = body.fuse(corner).fuse(corner2).fuse(corner3).fuse(corner4)
+
+
+
+##create the camera holder
+cameraHolder = Part.makeBox(2,92,20)
+cameraHolder2 = Part.makeBox(115,2,cameraHolder.BoundBox.ZMax)
+cameraHolder3 = cameraHolder2.copy()
+cameraHolder4 = Part.makeBox(2,155,cameraHolder.BoundBox.ZMax)
+cameraHolder2.Placement = App.Placement(App.Vector(0,cameraHolder.BoundBox.YMax,0), App.Rotation(0,0,0))
+cameraHolder3.Placement = App.Placement(App.Vector(0,cameraHolder.BoundBox.YMax-20,0), App.Rotation(0,0,0))
+cameraHolder4.Placement = App.Placement(App.Vector(cameraHolder3.BoundBox.XMax,cameraHolder3.BoundBox.YMax-2,0), App.Rotation(0,0,0))
+cameraHolder = cameraHolder.fuse(cameraHolder2).fuse(cameraHolder3).fuse(cameraHolder4)
+cameraCut = Part.makeCylinder(7,10)
+cameraCut.Placement = App.Placement(App.Vector(cameraHolder.BoundBox.XMax-2,cameraHolder.BoundBox.YMax-15,cameraHolder.BoundBox.ZMax/2), App.Rotation(0,90,0))
+cameraHolder = cameraHolder.cut(cameraCut)
+screwCut = Part.makeCylinder(2,10)
+screwCut.Placement = App.Placement(App.Vector(cameraHolder.BoundBox.XMin,5,cameraHolder.BoundBox.ZMax/2), App.Rotation(0,90,0))
+cameraHolder = cameraHolder.cut(screwCut)
+screwCut.Placement = App.Placement(App.Vector(cameraHolder.BoundBox.XMin,85,cameraHolder.BoundBox.ZMax/2), App.Rotation(0,90,0))
+cameraHolder = cameraHolder.cut(screwCut)
+cameraHolder.Placement = App.Placement(App.Vector(350,200,0), App.Rotation(90,0,0))
+body = body.fuse(cameraHolder)
+Part.show(body)
+#Make it pretty#
+App.activeDocument().recompute()
+Gui.activeDocument().activeView().viewAxometric()
+Gui.SendMsgToActiveView("ViewFit")
